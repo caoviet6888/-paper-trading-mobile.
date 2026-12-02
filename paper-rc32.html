@@ -1,0 +1,382 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Paper V8.3.0 RC32</title><style>body{background:#10151e;color:#eee;font:16px system-ui;margin:16px}button,input,select{font:inherit;padding:8px;margin:4px;background:#253446;color:white;border:1px solid #526070;border-radius:6px}fieldset{margin:12px 0;border:1px solid #526070}label{display:inline-block;margin:5px}pre{white-space:pre-wrap;overflow-wrap:anywhere}#framebar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}#framebar label{display:flex;align-items:center;justify-content:center;margin:0;padding:8px 2px;border:1px solid #526070;border-radius:7px;font-size:14px}#framebar label:has(input:checked){background:#153e32;border-color:#38c98b;color:#8af0b7}#framebar input{margin:0 4px 0 0;accent-color:#25b879}#frames fieldset[hidden],#frames[hidden]{display:none}#frameedit[hidden]{display:none}#frameedit{display:flex;flex-wrap:wrap;gap:3px}#frameedit button[aria-pressed=true]{border-color:#38c98b;color:#8af0b7}#framehint{font-size:13px;color:#aab7c7}#timeframes{margin:12px 0}body{margin:10px;font-size:14px}h2,h3{margin:10px 0}button{font-size:13px;padding:8px}#capital{width:100px}#stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}#stats p{margin:0;padding:8px;background:#202c3b;border-radius:6px}#botstatus{padding:8px;border:1px solid #526070;border-radius:6px;color:#fca5a5}#botstatus[data-running=true]{color:#86efac}#scanlog p,#trades p{margin:4px 0;padding:6px;background:#202c3b;overflow-wrap:anywhere}#out{white-space:pre-wrap;overflow-wrap:anywhere}#raw{max-height:300px;overflow:auto}#scanlog details{padding:8px;margin:5px 0;background:#202c3b;border-radius:6px}#scanlog summary{cursor:pointer;font-weight:bold}button:disabled{opacity:.45}#quick{display:flex;flex-wrap:wrap;align-items:center;gap:3px}#quick input{width:65px}#toptrades details{background:#202c3b;padding:8px;margin:5px 0;border-radius:6px}#toptrades summary{cursor:pointer}#toptrades p{overflow-wrap:anywhere} #activecards article,#waitingcards article{background:#202c3b;border:1px solid #526070;border-radius:8px;padding:10px;margin:6px 0} .poshead{display:flex;justify-content:space-between;font-weight:bold;font-size:16px;gap:8px}.posgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px;font-size:13px}.posgrid span{overflow-wrap:anywhere}#livebar{position:sticky;top:0;z-index:10;background:#10151e;padding:6px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}#livebar article{background:#202c3b;border:1px solid #526070;border-radius:7px;padding:7px;min-width:0}#livebar b{display:block;font-size:19px;font-variant-numeric:tabular-nums}#livebar small{display:block;font-size:11px;color:#aab7c7}#livebar .stale{color:#aab7c7!important}#livebar article{cursor:pointer}#chartpanel{background:#151e29;border:1px solid #526070;border-radius:8px;padding:6px}#chartpanel[hidden]{display:none}#chartcanvas{width:100%;height:330px;display:block}#chartstatus{font-size:12px;color:#aab7c7}</style>
+<section id="livebar" aria-label="Giá hợp đồng Binance Futures"><article>BTCUSDT <b id="liveBTCUSDT">—</b><small id="timeBTCUSDT">Đang kết nối</small></article><article>ETHUSDT <b id="liveETHUSDT">—</b><small id="timeETHUSDT">Đang kết nối</small></article></section><section id="chartpanel" hidden><button id="chartclose">Đóng biểu đồ</button><b id="chartname"></b><select id="chartframe"><option>1m</option><option>3m</option><option>5m</option><option>15m</option><option>30m</option><option>1h</option><option>4h</option><option>1d</option></select><div id="chartstatus"></div><canvas id="chartcanvas"></canvas><small>EMA7 vàng · EMA20 xanh · BB xám · Volume · Entry/TP/SL cùng khung</small></section><h2>Paper Trading V8.3.0 RC32</h2><p>Ký quỹ &gt; 0: cố định theo đòn bẩy và vốn khả dụng; ký quỹ = 0: tự động theo rủi ro. Cả hai giữ chặn lỗ ngày 2% và tổng vị thế tối đa x10 số dư hiện tại. Chế độ cố định không giới hạn rủi ro mỗi lệnh 0,5%.</p><p>Thử nghiệm nội bộ · Không gửi lệnh lên sàn · PNL chưa quyết toán funding</p><p>Đòn bẩy 1–100x chỉ mô phỏng ký quỹ; chưa mô phỏng thanh lý theo mark price và bậc ký quỹ Binance. Giới hạn tổng vị thế x10 tính cả lệnh chờ và đang mở; không giới hạn cứng số lệnh. POSITION LOCK: chỉ chặn chiều ngược cùng mã + khung khi còn lệnh mở hoặc chờ; cho phép cùng chiều ở nến tín hiệu mới.</p>
+<label>Vốn USDT <input id="capital" type="number" min="1" value="1000"></label><button id="probe">Kiểm tra thiết bị và Binance</button><button id="init">Tạo tài khoản</button><button id="start">Chạy Paper</button><button id="stop">Dừng quét</button><button id="view">Xem tài khoản</button><div id="botstatus" role="status">ĐÃ DỪNG</div><h3>Lệnh đang mở <span id="activecount"></span></h3><div id="activecards">Chưa mở tài khoản</div><h3>Lệnh chờ khớp <span id="waitingcount"></span></h3><div id="waitingcards">Chưa mở tài khoản</div><h3>Lệnh theo khung thời gian</h3><div id="toptrades">Chưa mở tài khoản</div><section id="timeframes"><h3>Khung giao dịch</h3><div id="framebar"></div><h3>Điều chỉnh nhanh</h3><div id="quick"><label>Khung <select id="quickframe"></select></label><label>Đòn bẩy <select id="quicklev"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option><option value="5">5x</option><option value="10">10x</option><option value="15">15x</option><option value="20">20x</option><option value="25">25x</option><option value="30">30x</option><option value="50">50x</option><option value="75">75x</option><option value="100">100x</option></select></label><label>Ký quỹ/lệnh USDT <input id="quickmargin" type="number" min="0" step="0.01" placeholder="0 = tự động"></label><label>RR <input id="quickrr" type="number" min="0.1" step="0.1"></label><label>TP <select id="quicktp"><option value="rr">Theo RR</option><option value="pct">Theo %</option></select></label><label>TP % <input id="quickpct" type="number" min="0.01" step="0.01"></label></div><button id="expand" aria-expanded="false">Mở rộng cài đặt ▾</button><div id="frames" hidden></div><p id="framehint">Tích khung để quét; mở rộng để chỉnh riêng từng khung. Ký quỹ/lệnh = 0: tự động; số dương là mục tiêu cố định trước phí, làm tròn Qty xuống; vượt hạn mức thì từ chối.</p></section><button id="saveconfig">Lưu và áp dụng cấu hình</button><p id="savedframes"></p><p id="confignotice" role="status" aria-live="polite"></p><h3>Hiệu suất đã quyết toán</h3><div id="stats"></div><button id="export">Xuất dữ liệu JSON</button><p id="out" role="status" aria-live="polite">Chưa kiểm tra tài khoản.</p><h3>Nhật ký quét</h3><div id="scanlog"></div><h3>Vị thế và lịch sử</h3><div id="trades"></div><details><summary>Dữ liệu kỹ thuật</summary><pre id="raw"></pre></details>
+<script>
+/* Mode 12 research signal port; no order execution. */
+(function(root){
+'use strict';
+const ema=(a,n)=>{const out=[a[0]];for(const x of a.slice(1))out.push(out.at(-1)+2/(n+1)*(x-out.at(-1)));return out};
+const median=a=>{const b=[...a].sort((x,y)=>x-y),i=Math.floor(b.length/2);return b.length%2?b[i]:(b[i-1]+b[i])/2};
+const diff=(a,b)=>a.map((x,i)=>x-b[i]);
+function exact(f,s,m,h,side){
+ const g=diff(f,s).slice(-3).map(x=>side*x);
+ let hollow=0;for(let i=h.length-1;i>0&&side*h[i-1]<side*h[i]&&side*h[i]<0;i--)hollow++;
+ if(hollow!==1||!(g[0]<g[1]&&g[1]<g[2]&&g[2]<0)||!(side*f.at(-3)<side*f.at(-2)&&side*f.at(-2)<side*f.at(-1)))return false;
+ const k=m.length-2;
+ return [k-1,k].some(j=>side*m[j]<side*m[j-1]&&side*m[j]<side*m[j+1])&&side*m.at(-2)<side*m.at(-1)&&side*m.at(-1)<0;
+}
+function levels(rows,side){
+ const a=rows.map(r=>Number(r[side===1?3:2])),p=[];
+ for(let i=2;i<a.length-2;i++)if(a[i]===(side===1?Math.min:Math.max)(...a.slice(i-2,i+3)))p.push(a[i]);
+ const tol=Math.max(median(rows.slice(-30).map(r=>Number(r[2])-Number(r[3])))*.25,Number(rows.at(-1)[4])*.0005),groups=[];
+ for(const v of p.sort((a,b)=>a-b)){const g=groups.at(-1);if(g&&Math.abs(v-median(g))<=tol)g.push(v);else groups.push([v])}
+ return groups.filter(g=>g.length>=2).map(median);
+}
+function scan(rows){
+ rows=rows.slice(-150);if(rows.length<100)return null;
+ const c=rows.map(r=>Number(r[4])),f=ema(c,7),s=ema(c,20),m=diff(ema(c,12),ema(c,26)),h=diff(m,ema(m,9));
+ for(const side of [1,-1]){
+ if(!exact(f,s,m,h,side))continue;
+ const scale=median(rows.slice(-20).map(r=>Number(r[2])-Number(r[3])));if(!(scale>0))return null;
+ const entry=c.at(-1)*(1+side*.0002),stop=side===1?Math.min(...rows.slice(-5).map(r=>Number(r[3])))-scale*.1:Math.max(...rows.slice(-5).map(r=>Number(r[2])))+scale*.1,risk=side*(entry-stop);
+ if(!(risk>=.003*entry&&risk<=.03*entry)||levels(rows,-side).some(p=>side*(p-entry)>0&&side*(p-entry)<2*risk))return null;
+ return {side,entry,stop,target:entry+side*2*risk,candle:rows.at(-1)[0],research_mode:12};
+ }return null;
+}
+root.PaperSignal={ema,exact,levels,scan};
+})(globalThis);
+
+</script><script>
+/* Research filter configuration, not an order engine. */
+(function(root){
+'use strict';
+const periods={'1m':60000,'3m':180000,'5m':300000,'15m':900000,'30m':1800000,'1h':3600000,'4h':14400000,'1d':86400000,'1w':604800000};
+const higher={'1m':'5m','3m':'15m','5m':'15m','15m':'1h','30m':'1h','1h':'4h','4h':'1d','1d':'1w'};
+const names=['ema','macd','hollow','boll','volume','higher','wick','room','emaCross','macdCross','cycle','bollBreak','confirm','rsi','cvd','oi','funding','trend'];
+function config(c){
+ if(!Number.isFinite(c.capital)||c.capital<=0||!Array.isArray(c.frames)||!c.frames.length||new Set(c.frames).size!==c.frames.length)throw Error('Invalid capital or frames');
+ for(const f of c.frames){
+ if(!Object.hasOwn(higher,f))throw Error('Unsupported frame');
+ const x=c.settings[f];
+ if(!x||(x.orderMargin!==undefined&&(!Number.isFinite(x.orderMargin)||x.orderMargin<0||x.orderMargin>c.capital))||!Number.isInteger(x.leverage)||x.leverage<1||x.leverage>100||!Number.isFinite(x.rr)||x.rr<=0||!Number.isFinite(x.risk)||x.risk<=0||x.risk>.005||!['rr','pct'].includes(x.tpMode)||x.tpMode==='pct'&&(!Number.isFinite(x.tpPct)||x.tpPct<=0)||!Array.isArray(x.filters)||x.filters.some(n=>!names.includes(n))||!x.filters.length||new Set(x.filters).size!==x.filters.length||!['all','any','minimum'].includes(x.match)||(x.match==='minimum'&&(!Number.isInteger(x.minimum)||x.minimum<1||x.minimum>x.filters.length)))throw Error('Invalid frame settings');
+ }
+ return structuredClone(c);
+}
+function evaluate(rows,upper,side,selected,match='all',minimum=1,extra={},settings={}){
+ if(![1,-1].includes(side)||!Array.isArray(selected)||selected.some(n=>!names.includes(n))||!selected.length||new Set(selected).size!==selected.length||!['all','any','minimum'].includes(match)||(match==='minimum'&&(!Number.isInteger(minimum)||minimum<1||minimum>selected.length))||rows.length<100||(selected.includes('higher')&&(!Array.isArray(upper)||upper.length<100)))throw Error('Invalid filter input');
+ const ema=root.PaperSignal.ema,c=rows.map(r=>Number(r[4])),f=ema(c,7),s=ema(c,20),slow=ema(c,26),m=ema(c,12).map((v,i)=>v-slow[i]),sig=ema(m,9),h=m.map((v,i)=>v-sig[i]);
+ const mean=a=>a.reduce((a,b)=>a+b,0)/a.length;
+ const width=a=>{const b=mean(a);return Math.sqrt(mean(a.map(v=>(v-b)**2)))*4/b};
+ const u=(upper||[]).map(r=>Number(r[4])),uf=u.length?ema(u,7):[],us=u.length?ema(u,20):[];
+ const r=rows.at(-1),o=Number(r[1]),hi=Number(r[2]),lo=Number(r[3]),cl=Number(r[4]);
+ const v=rows.map(r=>Number(r[5]));
+ if(![...c,...u,...v,o,hi,lo,cl].every(Number.isFinite))throw Error('Invalid data');
+ const risk=settings.slMode==='pct'?cl*settings.slPct/100:side===1?cl-Math.min(...rows.slice(-5).map(r=>Number(r[3]))):Math.max(...rows.slice(-5).map(r=>Number(r[2])))-cl; const roomDistance=settings.tpMode==='pct'?cl*settings.tpPct/100:risk*(settings.rr??2);
+ const checks={ema:side*(f.at(-1)-s.at(-1))<0&&side*(f.at(-1)-s.at(-1))>side*(f.at(-2)-s.at(-2)),macd:side*m.at(-1)<0&&side*m.at(-1)>side*m.at(-2),hollow:side*h.at(-2)<side*h.at(-1)&&side*h.at(-1)<0,boll:width(c.slice(-20))<width(c.slice(-25,-5)),volume:v.at(-1)>=1.5*mean(v.slice(-21,-1)),higher:side*(uf.at(-1)-us.at(-1))>0&&side*(us.at(-1)-us.at(-4))>0,wick:hi>lo&&(side===1?Math.min(o,cl)-lo:hi-Math.max(o,cl))>=.4*(hi-lo),room:risk>0&&!root.PaperSignal.levels(rows,-side).some(p=>side*(p-cl)>0&&side*(p-cl)<roomDistance)};
+ const gap=f.map((x,i)=>x-s[i]);
+ const cross=a=>side*a.at(-2)<=0&&side*a.at(-1)>0;
+ const band=(a)=>{const b=mean(a),d=2*Math.sqrt(mean(a.map(x=>(x-b)**2)));return b+side*d};
+ const changes=c.slice(-15).slice(1).map((x,i)=>x-c.slice(-15)[i]);
+ const gains=mean(changes.map(x=>Math.max(0,x))),losses=mean(changes.map(x=>Math.max(0,-x)));
+ const rsi=gains+losses===0?50:100*gains/(gains+losses);
+ Object.assign(checks,{emaCross:cross(gap),macdCross:cross(h),cycle:gap.slice(-12,-1).every(x=>side*x<0)&&h.slice(-12,-1).every(x=>side*x<0)&&checks.ema&&checks.hollow,bollBreak:side*(cl-band(c.slice(-21,-1)))>0&&side*(c.at(-2)-band(c.slice(-22,-2)))<=0,confirm:side*(cl-o)>0&&side*(cl-Number(rows.at(-2)[side===1?2:3]))>0,rsi:side===1?rsi<=30:rsi>=70});
+ // CVD proxy from closed candle taker-buy base volume, not live trade CVD.
+ if(selected.includes('cvd')){
+ const d=rows.slice(-5).map(r=>{const total=Number(r[5]),buy=Number(r[9]);if(r[9]==null||!Number.isFinite(buy)||!Number.isFinite(total)||buy<0||buy>total)throw Error('Missing CVD data');return 2*buy-total});
+ checks.cvd=side*d.reduce((a,b)=>a+b,0)>0;
+ }
+ // External observations must be aligned by the market adapter to the signal candle.
+ if(selected.includes('oi')){
+ const a=extra.oi;
+ if(!Array.isArray(a)||a.length!==2||!a.every(x=>Number.isFinite(x)&&x>0)||extra.oiCandle!==r[0])throw Error('Missing aligned OI');
+ checks.oi=a[1]>a[0]&&side*(cl-c.at(-2))>0;
+ }
+ if(selected.includes('funding')){
+ if(!Number.isFinite(extra.funding)||extra.fundingCandle!==r[0])throw Error('Missing aligned funding');
+ checks.funding=side*extra.funding<0;
+ }
+ if(selected.includes('trend')){
+ const p=[];const k=side===1?2:3;
+ for(let i=2;i<rows.length-3;i++){
+ const y=Number(rows[i][k]),w=rows.slice(i-2,i+3).map(x=>Number(x[k]));
+ if(y===(side===1?Math.max:Math.min)(...w))p.push([i,y]);
+ }
+ const b=p.at(-1),a=p.at(-2),n=rows.length-1;
+ checks.trend=!!(a&&b&&side*(b[1]-a[1])<0&&side*(cl-(b[1]+(n-b[0])*(b[1]-a[1])/(b[0]-a[0])))>0&&side*(c.at(-2)-(b[1]+(n-1-b[0])*(b[1]-a[1])/(b[0]-a[0])))<=0);
+ }
+ const count=selected.filter(n=>checks[n]).length; return {checks,count,accepted:count>=(match==='all'?selected.length:match==='any'?1:minimum)};
+}
+function decide(rows,upper,settings,extra={}){
+ const {filters,match,minimum}=settings;
+ const long=evaluate(rows,upper,1,filters,match,minimum,extra,settings),short=evaluate(rows,upper,-1,filters,match,minimum,extra,settings);
+ return {side:long.accepted===short.accepted?0:long.accepted?1:-1,state:long.accepted&&short.accepted?'CONFLICT':long.accepted||short.accepted?'SELECTED':'WAIT',long,short};
+}
+root.PaperFilters={periods,higher,names,config,evaluate,decide};
+})(globalThis);
+
+</script><script>
+/* Paper-only portfolio planner. No exchange orders. */
+(function(root){
+'use strict';
+const fee=.0005,slip=.0002;
+const positive=x=>Number.isFinite(x)&&x>0;
+function plan({capital,equity,dayStart,dayPnl,positions,settings,signal,filter,diagnostic={}}){
+ const reject=(reason)=>{diagnostic.reason=reason;return null};
+ const {side,entry,stop,symbol,frame}=signal;
+ const {leverage,risk,rr,tpMode,tpPct,slMode='structure',slPct,orderMargin=0}=settings;
+ if(!Number.isFinite(orderMargin)||orderMargin<0||orderMargin>equity)return reject('Ký quỹ mỗi lệnh không hợp lệ');
+ if(![capital,equity,dayStart,entry,risk,rr].every(positive)||!Number.isFinite(dayPnl)||dayPnl<=-.02*dayStart||risk>.005||![1,-1].includes(side)||!['BTCUSDT','ETHUSDT'].includes(symbol)||!Object.hasOwn(root.PaperFilters.higher,frame)||!Number.isInteger(leverage)||leverage<1||leverage>100||!Array.isArray(positions))return reject(dayPnl<=-.02*dayStart?'Giới hạn lỗ ngày 2%':'Thông số vốn hoặc rủi ro không hợp lệ');
+ const locked=positions.find(p=>p.symbol===symbol&&p.frame===frame&&p.side!==side); if(locked){const old=locked.side===1?'LONG':'SHORT',next=side===1?'LONG':'SHORT'; Object.assign(diagnostic,{positionLock:true,lockedSide:old,lockedState:locked.state});return reject('POSITION LOCK '+symbol+' '+frame+': '+old+' '+(locked.state==='WAITING'?'chờ khớp':'chưa đóng')+'; chặn '+next+' mới');}
+ if(positions.some(p=>![p.loss,p.notional,p.margin].every(positive)))throw Error('Invalid portfolio');
+ const {tick,step,min_qty,max_qty,min_notional}=filter;
+ if(![tick,step,min_qty,max_qty,min_notional].every(positive)||max_qty<min_qty)return reject('Bộ lọc khối lượng sàn không hợp lệ');
+ const e=(side===1?Math.ceil(entry/tick):Math.floor(entry/tick))*tick;
+ const raw=slMode==='pct'&&positive(slPct)?e*(1-side*slPct/100):slMode==='structure'?stop:NaN;
+ const s=(side===1?Math.floor(raw/tick):Math.ceil(raw/tick))*tick;
+ const d=side*(e-s);
+ const minSL=({'1m':.001,'3m':.0015,'5m':.002})[frame]??.003; Object.assign(diagnostic,{entry:e,stop:s,stopPct:100*d/e,minSLPct:100*minSL});if(!positive(e)||!positive(s)||d<minSL*e||d>.03*e)return reject('Khoảng SL ngoài giới hạn '+(100*minSL)+'–3%');
+ const t0=tpMode==='rr'?e+side*d*rr:tpMode==='pct'&&positive(tpPct)?e*(1+side*tpPct/100):NaN;
+ const t=(side===1?Math.ceil(t0/tick):Math.floor(t0/tick))*tick;
+ if(d/e>=1/leverage-.006)return reject("SL quá gần hoặc vượt ngưỡng ký quỹ giả định; giảm đòn bẩy");
+ diagnostic.target=t;if(!positive(t)||side*(t-e)<=0)return reject('TP không hợp lệ');
+ const sum=k=>positions.reduce((a,p)=>a+p[k],0);
+ const lossPer=d+(e+s)*(fee+slip),marginPer=e/leverage+e*(fee+slip);
+ const budget=Math.min(equity*risk,equity*.01-sum('loss'),.02*dayStart+Math.min(0,dayPnl)-sum('loss'));
+ const available=Math.max(0,equity-sum('margin')); const fixed=orderMargin>0; const exposureLimit=equity*10, exposureUsed=sum('notional'), exposureQty=Math.max(0,exposureLimit-exposureUsed)/e; const capQty=fixed?Math.min(exposureQty,available/marginPer,max_qty):Math.min(budget/lossPer,exposureQty,available/marginPer,max_qty); Object.assign(diagnostic,{exposureLimit,exposureUsed,exposureRemaining:Math.max(0,exposureLimit-exposureUsed)}); const floorQty=v=>Number((Math.floor(v/step+1e-10)*step).toPrecision(14)); const desired=orderMargin>0?floorQty(orderMargin*leverage/e):null; Object.assign(diagnostic,{requestedMargin:orderMargin,desiredQty:desired,maxAllowedQty:Math.max(0,Math.floor(capQty/step)*step)}); if(desired!==null&&desired>exposureQty+1e-12)return reject('Vượt hạn mức tổng vị thế x10; còn '+diagnostic.exposureRemaining.toFixed(2)+' USDT vị thế'); if(desired!==null&&desired>capQty+1e-12)return reject('Không đủ vốn khả dụng gồm ký quỹ và phí dự kiến hoặc vượt LOT_SIZE; tối đa '+diagnostic.maxAllowedQty+' Qty'); const q=desired??floorQty(capQty);
+ Object.assign(diagnostic,{qty:q,margin:q*marginPer,loss:q*lossPer,budget,min_qty,min_notional});if(!positive(q)||q<min_qty||q*e<min_notional)return reject(!fixed&&budget<=0?'Hết ngân sách rủi ro':q<=0?'Không đủ hạn mức vốn hoặc bước khối lượng':q<min_qty?'Qty dưới mức tối thiểu':'Giá trị lệnh dưới mức tối thiểu');
+ return {symbol,frame,side,entry:e,stop:s,target:t,qty:q,leverage,orderMargin,rr:side*(t-e)/d,loss:q*lossPer,notional:q*e,margin:q*marginPer,orders_enabled:false};
+}
+root.PaperRisk={plan};
+})(globalThis);
+
+</script><script>
+/* Paper execution core. Provisional PNL excludes funding. No network. */
+(function(root){
+'use strict';
+const F=.0005,S=.0002;
+function plan(signal,equity,dayPnl,dayStart,observed,period,filter){
+ const {side,entry,stop,target,candle}=signal;
+ if(![1,-1].includes(side)||![entry,stop,target,equity,dayPnl,dayStart].every(Number.isFinite)||equity<=0||dayStart<=0||dayPnl<=-.02*dayStart)return null;
+ if(![900000,3600000].includes(period)||!Number.isSafeInteger(candle)||candle%period||!Number.isSafeInteger(observed)||observed<candle+period||observed>=candle+2*period)return null;
+ const risk=side*(entry-stop);
+ if(entry<=0||stop<=0||target<=0||risk<.003*entry||risk>.03*entry||side*(target-entry)<2*risk-1e-9)return null;
+ const {step,min_qty,max_qty,min_notional}=filter;
+ if(![step,min_qty,max_qty,min_notional].every(x=>Number.isFinite(x)&&x>0)||max_qty<min_qty)return null;
+ const qty=Math.floor(Math.min(equity*.005/(risk+(entry+stop)*(F+S)),equity*.45/entry,max_qty)/step)*step;
+ if(qty<min_qty||qty*entry<min_notional)return null;
+ return {side,entry,stop,target,candle,qty,period,observed,next:(Math.floor(observed/period)+1)*period,state:'WAITING',orders_enabled:false};
+}
+function advance(p,row,now){
+ if(!['WAITING','ACTIVE'].includes(p.state))throw Error('Terminal plan');
+ const [t,o,h,l,c]=row.slice(0,5).map(Number);
+ if(t!==p.next||row[6]!==t+p.period-1||row[6]>=now||![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||l>Math.min(o,c)||h<Math.max(o,c))throw Error('Invalid or missing closed candle');
+ const a={...p,next:t+p.period};
+ if(a.state==='WAITING'&&a.entryMode==='limit'){
+ if(t>=a.expires||a.side*(o-a.stop)<=0)return {...a,state:'EXPIRED'};
+ const atOpen=a.side*(o-a.entry)<=0;const touched=a.side===1?l<=a.entry:h>=a.entry;
+ if(!touched)return a;
+ a.fill=atOpen?o:a.entry;a.fill_ms=t;a.state='ACTIVE';
+ if(!atOpen&&(a.side===1?l>a.stop:h<a.stop))return a; // intrabar order unknown: no same-bar TP credit
+ }else if(a.state==='WAITING'){
+ if(!(a.side*(o-a.stop)>0&&a.side*(a.target-o)>0))return {...a,state:'EXPIRED'};
+ // Do not fill if the opening gap increases planned risk.
+ if(a.side*(o-a.entry)>0)return {...a,state:'EXPIRED'};
+ a.fill=o;a.fill_ms=t;a.state='ACTIVE';
+ }
+ let exit=null,state='ACTIVE';
+ if(a.side*(o-a.stop)<=0){exit=o;state='SL_HIT'}
+ else if(a.side===1?l<=a.stop:h>=a.stop){exit=a.stop;state='SL_HIT'}
+ else if(a.side===1?h>=a.target:l<=a.target){exit=a.target;state='TP_HIT'}
+ if(exit===null)return a;
+ const gross=a.side*a.qty*(exit-a.fill),slippage=a.qty*(a.fill+exit)*S,fees=a.qty*(a.fill*(1+a.side*S)+exit*(1-a.side*S))*F;
+ return {...a,state,exit,exit_window:[t,row[6]],gross,slippage,fees,before_funding:gross-slippage-fees,net:null,funding_complete:false};
+}
+root.PaperExecution={plan,advance};
+})(globalThis);
+
+</script><script>
+/* Local paper only. Funding settlement deliberately pending. */
+(function(root){
+'use strict';
+function open(){return new Promise((ok,no)=>{const q=indexedDB.open('paper-multi-v8210',1);q.onblocked=()=>no(Error('Bộ nhớ đang bị khóa; đóng tab khác rồi thử lại'));q.onupgradeneeded=()=>q.result.createObjectStore('account');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+async function tx(fn){const db=await open();try{return await new Promise((ok,no)=>{const t=db.transaction('account','readwrite'),s=t.objectStore('account'),q=s.get('state');let out;t.oncomplete=()=>ok(out);t.onabort=()=>no(t.error||Error('Transaction aborted'));q.onsuccess=()=>{try{const a=q.result;const b=fn(a);out=typeof structuredClone==='function'?structuredClone(b.result):JSON.parse(JSON.stringify(b.result));s.put(b.state,'state')}catch(e){t.abort();no(e)}}})}finally{db.close()}}
+function init(config){const c=root.PaperFilters.config(config);return tx(a=>{if(a)throw Error('Account already exists');const state={capital:c.capital,equity:c.capital,config:c,positions:[],history:[],seen:{},halt:false};return {state,result:state}})}
+function requireAccount(a){if(!a||!Number.isFinite(a.equity)||!Array.isArray(a.positions)||!Array.isArray(a.history)||!a.seen)throw Error('Invalid account'); for(const p of a.positions){if(['TP_HIT','SL_HIT'].includes(p.state)&&!p.pnl_booked&&Number.isFinite(p.before_funding)){a.equity+=p.before_funding;p.pnl_booked=true;}}if(a.equity<=0)a.halt=true;}
+function reserve(symbol,frame,rows,upper,extra,filter,now,diagnostic={}){return tx(a=>{
+ requireAccount(a);const result=null;const x=a.config.settings[frame],p=root.PaperFilters.periods[frame];
+ if(a.halt||!a.config.frames.includes(frame)||!x||!p){diagnostic.reason=a.halt?'Tài khoản dừng':'Khung chưa áp dụng';return {state:a,result}}
+ const pending=a.positions.filter(p=>['TP_HIT','SL_HIT'].includes(p.state));
+ const active=a.positions.filter(p=>['WAITING','ACTIVE'].includes(p.state));
+ if(active.length+pending.length!==a.positions.length||pending.some(p=>!Number.isFinite(p.before_funding)||!Number.isFinite(p.loss)||p.loss<=0))throw Error('Invalid pending portfolio');
+ // Conservative provisional reserve: do not spend unsettled gains; retain planned loss as funding buffer (not a guaranteed bound).
+ const pendingDebit=0; // Closed positions release margin immediately; funding adjustments are booked separately.
+ const usableEquity=a.equity-pendingDebit;
+ if(!Array.isArray(rows)||rows.length<100)throw Error('Missing candles');
+ const last=rows.at(-1),candle=last[0];
+ if(!Number.isSafeInteger(now)||!Number.isSafeInteger(candle)||last[6]!==candle+p-1||now<candle+p||now>=candle+2*p){diagnostic.reason='Nến không còn hợp lệ';return {state:a,result}}
+ const key=symbol+':'+frame;if((a.seen[key]??-1)>=candle){diagnostic.reason='Nến đã lập kế hoạch';return {state:a,result}}
+ const decision=root.PaperFilters.decide(rows,upper,x,extra);if(!decision.side)return {state:a,result};
+ const side=decision.side; const locked=active.find(p=>p.symbol===symbol&&p.frame===frame&&p.side!==side); if(locked){const old=locked.side===1?'LONG':'SHORT',next=side===1?'LONG':'SHORT';Object.assign(diagnostic,{positionLock:true,lockedSide:old,lockedState:locked.state,reason:'POSITION LOCK '+symbol+' '+frame+': '+old+' '+(locked.state==='WAITING'?'chờ khớp':'chưa đóng')+'; chặn '+next+' mới'});return {state:a,result}} const entry=Number(last[4]),stop=side===1?Math.min(...rows.slice(-5).map(r=>Number(r[3]))):Math.max(...rows.slice(-5).map(r=>Number(r[2])));
+ const midnight=Math.floor(now/86400000)*86400000,dayPnl=a.history.filter(h=>h.settled_ms>=midnight&&h.settled_ms<=now&&Number.isFinite(h.net)).reduce((s,h)=>s+h.net,0);
+ const plan=root.PaperRisk.plan({capital:a.capital,equity:usableEquity,dayStart:a.equity-dayPnl,dayPnl:dayPnl+pending.reduce((n,p)=>n+p.before_funding,0),positions:active,settings:x,signal:{symbol,frame,side,entry,stop},filter,diagnostic});
+ if(!plan)return {state:a,result};
+ const position={...plan,id:key+':'+candle,candle,period:p,observed:now,next:(Math.floor(now/p)+1)*p,state:'WAITING',entryMode:'limit',expires:(Math.floor(now/p)+4)*p,filters:[...x.filters],match:x.match,minimum:x.minimum};
+ a.positions.push(position);a.seen[key]=candle;return {state:a,result:position};
+ })}
+function advance(id,row,now){return tx(a=>{requireAccount(a);const i=a.positions.findIndex(p=>p.id===id);if(i<0)return {state:a,result:null};const p=a.positions[i];if(!['WAITING','ACTIVE'].includes(p.state)||row[0]<p.next)return {state:a,result:p};const next=root.PaperExecution.advance(p,row,now);if(next.state==='EXPIRED'){a.positions.splice(i,1);a.history.push({...next,settled_ms:now})}else {a.positions[i]=next;requireAccount(a)}return {state:a,result:next}})}
+// Coverage must be supplied by a verified market adapter; no automatic zero funding.
+function settle(id,evidence,now){return tx(a=>{
+ requireAccount(a);
+ const i=a.positions.findIndex(p=>p.id===id);
+ if(i<0)return {state:a,result:a.history.find(p=>p.id===id)||null};
+ const p=a.positions[i];
+ if(!['TP_HIT','SL_HIT'].includes(p.state)||!Number.isFinite(p.before_funding)||!Number.isSafeInteger(now)||now<=p.exit_window[1])throw Error('Not ready');
+ if(!evidence||evidence.verified!==true||evidence.symbol!==p.symbol||evidence.from!==p.fill_ms||evidence.to!==p.exit_window[1]||!Array.isArray(evidence.expected)||!Array.isArray(evidence.payments))throw Error('Missing funding coverage');
+ const expected=evidence.expected;
+ if(new Set(expected).size!==expected.length||expected.some(t=>!Number.isSafeInteger(t)||t<p.fill_ms||t>p.exit_window[1])||evidence.payments.length!==expected.length)throw Error('Invalid coverage');
+ const seen=new Set();let funding=0;
+ for(const x of evidence.payments){
+ if(!expected.includes(x.time)||seen.has(x.time)||!Number.isFinite(x.rate)||!Number.isFinite(x.mark)||x.mark<=0)throw Error('Invalid funding payment');
+ seen.add(x.time);
+ if(x.rate!==0&&(x.time===p.fill_ms||x.time>=p.exit_window[0]))throw Error('Ambiguous funding ordering');
+ funding-=p.side*p.qty*x.mark*x.rate;
+ }
+ const net=p.before_funding+funding;
+ if(!Number.isFinite(net)||!Number.isFinite(a.equity+net))throw Error('Invalid PNL');
+ const closed={...p,funding,net,funding_complete:true,settled_ms:now};
+ a.equity+=p.pnl_booked?funding:net;a.positions.splice(i,1);a.history.push(closed);
+ if(a.equity<=0)a.halt=true;
+ return {state:a,result:closed};
+})}
+function recovery(data,now){return tx(a=>{
+ requireAccount(a);
+ if(!Number.isSafeInteger(now))throw Error('Invalid recovery clock');
+ const pending=[];
+ for(const p of a.positions){
+ if(!['WAITING','ACTIVE'].includes(p.state))continue;
+ const rows=data[p.symbol+':'+p.frame];
+ if(!Array.isArray(rows)||!rows.length)throw Error('Missing recovery stream');
+ const closed=rows.filter(r=>r[6]<now&&r[0]>=p.next);
+ if(rows[0][0]>p.next||closed.some((r,i)=>r[0]!==p.next+i*p.period||r[6]!==r[0]+p.period-1))throw Error('Recovery gap');
+ if(now>=p.next+p.period&&!closed.length)throw Error('Missing closed recovery candle');
+ pending.push({id:p.id,rows:closed});
+ }
+ return {state:a,result:pending};
+})}
+function snapshot(){return tx(a=>{requireAccount(a);return {state:a,result:a}})}
+function halt(){return tx(a=>{requireAccount(a);a.halt=true;return {state:a,result:true}})}
+function reconfigure(config){return tx(a=>{requireAccount(a);const c=root.PaperFilters.config({...config,capital:a.capital});for(const f of c.frames){const x=c.settings[f];if(x.leverage>100||!['structure','pct'].includes(x.slMode)||(x.slMode==='pct'&&(!Number.isFinite(x.slPct)||x.slPct<=0))||x.filters.some(n=>['oi','funding'].includes(n)))throw Error('Cấu hình chưa hỗ trợ')}a.config=c;return {state:a,result:a}})}
+root.PaperMulti={init,reserve,advance,settle,recovery,snapshot,halt,reconfigure};
+})(globalThis);
+
+</script><script>
+/* Public funding history. Reject uncertain historical schedules. */
+(function(root){
+'use strict';
+async function coverage(p,get,signal){
+ if(!['BTCUSDT','ETHUSDT'].includes(p.symbol)||!Number.isSafeInteger(p.fill_ms)||!Number.isSafeInteger(p.exit_window?.[1]))throw Error('Invalid funding window');
+ const from=p.fill_ms,to=p.exit_window[1];
+ if(to<from||to-from>30*86400000)throw Error('Unsupported funding window');
+ const clock=await get('/fapi/v1/time',{},signal);if(!Number.isSafeInteger(clock.serverTime)||clock.serverTime<to+60000)throw Error('Chờ dữ liệu funding công bố (không giữ PNL đóng)');
+ const rows=await get('/fapi/v1/fundingRate',{symbol:p.symbol,startTime:from,endTime:to,limit:1000},signal);
+ if(!Array.isArray(rows)||rows.length>=1000)throw Error('Incomplete funding history');
+ const payments=rows.map(x=>{if(x.symbol!==p.symbol||x.fundingRate==null||x.markPrice==null||x.fundingRate===''||x.markPrice==='')throw Error('Invalid funding record');const y={time:x.fundingTime,rate:Number(x.fundingRate),mark:Number(x.markPrice)};if(!Number.isSafeInteger(y.time)||y.time<from||y.time>to||!Number.isFinite(y.rate)||!Number.isFinite(y.mark)||y.mark<=0)throw Error('Invalid funding record');return y});
+ const expected=payments.map(x=>x.time);if(new Set(expected).size!==expected.length)throw Error('Duplicate funding record');
+ return {verified:true,symbol:p.symbol,from,to,expected,payments};
+}
+root.PaperFunding={coverage};
+})(globalThis);
+
+</script><script>
+/* Realized paper statistics; no live trading or unrealized equity claims. */
+(function(root){
+'use strict';
+function summarize(rows,capital){
+ let wins=0,losses=0,positive=0,negative=0,net=0,fees=0,funding=0,slippage=0,peak=capital,dd=0;
+ for(const p of rows){net+=p.net;fees+=p.fees;funding+=p.funding;slippage+=p.slippage;if(p.net>0){wins++;positive+=p.net}else if(p.net<0){losses++;negative-=p.net}const balance=capital+net;peak=Math.max(peak,balance);dd=Math.max(dd,(peak-balance)/peak)}
+ return {trades:rows.length,wins,losses,breakeven:rows.length-wins-losses,winRate:rows.length?100*wins/rows.length:null,net,returnPct:100*net/capital,profitFactor:negative?positive/negative:null,fees,funding,slippage,realizedDrawdownPct:100*dd};
+}
+function report(a){
+ if(!Number.isFinite(a.capital)||a.capital<=0||!Array.isArray(a.history)||!Array.isArray(a.positions))throw Error('Invalid account');
+ const rows=a.history.filter(p=>['TP_HIT','SL_HIT'].includes(p.state)&&p.funding_complete===true);
+ if(rows.some(p=>![p.net,p.fees,p.funding,p.slippage,p.settled_ms].every(Number.isFinite)||!Array.isArray(p.filters)))throw Error('Invalid settled trade');
+ rows.sort((a,b)=>a.settled_ms-b.settled_ms);
+ const groups=fn=>{const m=new Map();for(const p of rows){const k=fn(p);if(!m.has(k))m.set(k,[]);m.get(k).push(p)}return Object.fromEntries([...m].map(([k,v])=>[k,summarize(v,a.capital)]))};
+ const day=p=>new Date(p.settled_ms).toISOString().slice(0,10);
+ const week=p=>{const d=new Date(p.settled_ms);d.setUTCDate(d.getUTCDate()-(d.getUTCDay()+6)%7);return d.toISOString().slice(0,10)};
+ return {capital:a.capital,realizedEquity:a.capital+rows.reduce((s,p)=>s+p.net,0),total:summarize(rows,a.capital),pending:a.positions.filter(p=>['TP_HIT','SL_HIT'].includes(p.state)).length,active:a.positions.filter(p=>p.state==='ACTIVE').length,waiting:a.positions.filter(p=>p.state==='WAITING').length,expired:a.history.filter(p=>p.state==='EXPIRED').length,byFrame:groups(p=>p.frame),bySymbol:groups(p=>p.symbol),bySide:groups(p=>p.side===1?'LONG':'SHORT'),byFilter:groups(p=>JSON.stringify({filters:[...p.filters].sort(),match:p.match,minimum:p.match==='minimum'?p.minimum:null})),byRR:groups(p=>Number.isFinite(p.rr)?p.rr.toFixed(2):'unknown'),byLeverage:groups(p=>String(p.leverage)),byDay:groups(day),byWeek:groups(week),byMonth:groups(p=>day(p).slice(0,7)),basis:'UTC settlement time; group returns use shared initial capital; realized drawdown only'};
+}
+root.PaperStats={report};
+})(globalThis);
+
+</script><script>
+'use strict';
+const $=id=>document.getElementById(id),out=$('out'),frames=Object.keys(PaperFilters.higher);
+const labels=['EMA gần cắt','MACD vòng','Histogram','BOLL thắt','Volume','Đa khung','Rút chân','HT/KC','EMA cắt','MACD cắt','Chu kỳ','BOLL phá','Nến xác nhận','RSI','CVD','OI (chưa có dữ liệu)','Funding (chưa có dữ liệu)','Trendline'];
+for(const f of frames){const el=document.createElement('fieldset');el.id='f'+f;el.innerHTML='<legend><label><input class="enabled" type="checkbox" '+''+'>'+f+'</label></legend><label>Đòn bẩy <select class="lev"><option value="1">1x</option><option value="2" selected>2x</option><option value="3">3x</option><option value="5">5x</option><option value="10">10x</option><option value="15">15x</option><option value="20">20x</option><option value="25">25x</option><option value="30">30x</option><option value="50">50x</option><option value="75">75x</option><option value="100">100x</option></select></label><label>Ký quỹ/lệnh USDT <input class="orderMargin" type="number" min="0" step="0.01" value="0"></label><label>RR <input class="rr" type="number" value="2" min="0.1" step="0.1"></label><label>Rủi ro % <input class="risk" type="number" value="0.5" min="0.01" max="0.5" step="0.01"></label><label>TP <select class="tp"><option value="rr">RR</option><option value="pct">%</option></select><input class="tpPct" type="number" value="2"></label><label>SL <select class="sl"><option value="structure">Cấu trúc</option><option value="pct">%</option></select><input class="slPct" type="number" value="1"></label><label>Kết hợp <select class="match"><option value="all">Tất cả</option><option value="any">Bất kỳ</option><option value="minimum">Tối thiểu</option></select><input class="minimum" type="number" value="2" min="1"></label><div>'+PaperFilters.names.map((n,i)=>'<label><input type="checkbox" class="filter" value="'+n+'" '+(['ema','macd','hollow'].includes(n)?'checked':'')+' '+(['oi','funding'].includes(n)?'disabled':'')+'>'+labels[i]+'</label>').join('')+'</div>';$('frames').append(el)}
+const bar=$('framebar'),panel=$('frames'),edit=document.createElement('div');edit.id='frameedit';panel.before(edit);edit.hidden=true;let selectedFrame=frames.includes('15m')?'15m':frames[0];const names={'1m':'M1','3m':'M3','5m':'M5','15m':'M15','30m':'M30','1h':'H1','4h':'H4','1d':'D1'};
+function showFrame(f){selectedFrame=f;for(const k of frames)$('f'+k).hidden=k!==f;for(const b of edit.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.frame===f))}
+for(const f of frames){const field=$('f'+f),original=field.querySelector('.enabled'),label=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=original.checked;check.setAttribute('aria-label','Quét '+names[f]);label.append(check,document.createTextNode(names[f]||f));bar.append(label);check.onchange=()=>{original.checked=check.checked;focusFrame(f)};original.onchange=()=>{check.checked=original.checked;focusFrame(f)};label.addEventListener('click',()=>focusFrame(f));const b=document.createElement('button');b.type='button';b.dataset.frame=f;b.textContent=names[f]||f;b.onclick=()=>focusFrame(f);edit.append(b)}
+$('expand').onclick=()=>{const open=panel.hidden;panel.hidden=!open;edit.hidden=!open;$('expand').setAttribute('aria-expanded',String(open));$('expand').textContent=open?'Thu gọn cài đặt ▴':'Mở rộng cài đặt ▾';if(open)showFrame(selectedFrame)};showFrame(selectedFrame);
+const quickMap={quickmargin:'.orderMargin',quicklev:'.lev',quickrr:'.rr',quicktp:'.tp',quickpct:'.tpPct'};for(const f of frames){const o=document.createElement('option');o.value=f;o.textContent=names[f];$('quickframe').append(o)}$('quickframe').value=selectedFrame;function refreshQuick(){const el=$('f'+$('quickframe').value);for(const [id,sel] of Object.entries(quickMap))$(id).value=el.querySelector(sel).value;$('quickpct').disabled=$('quicktp').value!=='pct'}function focusFrame(f){showFrame(f);$('quickframe').value=f;refreshQuick()}$('quickframe').onchange=()=>focusFrame($('quickframe').value);for(const [id,sel] of Object.entries(quickMap))$(id).onchange=()=>{$('f'+$('quickframe').value).querySelector(sel).value=$(id).value;refreshQuick()};panel.addEventListener('change',refreshQuick);refreshQuick();
+function config(){const c={capital:Number($('capital').value),frames:[],settings:{}};for(const f of frames){const el=$('f'+f),q=s=>el.querySelector(s);if(!q('.enabled').checked)continue;c.frames.push(f);c.settings[f]={orderMargin:Number(q('.orderMargin').value),leverage:Number(q('.lev').value),rr:Number(q('.rr').value),risk:Number(q('.risk').value)/100,tpMode:q('.tp').value,tpPct:Number(q('.tpPct').value),slMode:q('.sl').value,slPct:Number(q('.slPct').value),match:q('.match').value,minimum:Number(q('.minimum').value),filters:[...el.querySelectorAll('.filter:checked')].map(x=>x.value)}}return c}
+function syncConfig(a,restoreChecks=false){$('capital').value=a.capital;$('capital').disabled=true;for(const f of frames){const el=$('f'+f),q=s=>el.querySelector(s),x=a.config.settings[f];q('.enabled').checked=restoreChecks&&a.config.frames.includes(f);bar.querySelectorAll('input')[frames.indexOf(f)].checked=q('.enabled').checked;if(!x)continue;for(const [k,v] of Object.entries({orderMargin:x.orderMargin??0,lev:x.leverage,rr:x.rr,risk:x.risk*100,tp:x.tpMode,tpPct:x.tpPct,sl:x.slMode,slPct:x.slPct,match:x.match,minimum:x.minimum}))q('.'+k).value=v;for(const b of el.querySelectorAll('.filter'))b.checked=x.filters.includes(b.value)}refreshQuick()}
+function positionView(p,q,now){if(p.state!=="ACTIVE"||!q||!Number.isFinite(q.price)||!Number.isFinite(q.time)||now-q.time>90000||q.time>now+5000||q.time<p.fill_ms||!Number.isFinite(p.fill)||p.fill<=0||!Number.isFinite(p.qty)||p.qty<=0||!Number.isFinite(p.leverage)||p.leverage<=0)return null;const margin=p.fill*p.qty/p.leverage,gross=p.side*p.qty*(q.price-p.fill);const net=gross-p.qty*(p.fill+q.price)*.0002-p.qty*(p.fill*(1+p.side*.0002)+q.price*(1-p.side*.0002))*.0005;return {margin,gross,roe:100*gross/margin,net,netRoe:100*net/margin,price:q.price,time:q.time}}
+function pendingClosed(a){return a.positions.filter(p=>['TP_HIT','SL_HIT'].includes(p.state))}
+function provisional(a){const pending=pendingClosed(a),known=pending.every(p=>Number.isFinite(p.before_funding));return {count:pending.length,pnl:known?pending.reduce((n,p)=>n+p.before_funding,0):null}}
+function renderTop(a){const el=$('toptrades'),open=new Set([...el.querySelectorAll('details[open]')].map(e=>e.dataset.frame));el.replaceChildren();const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(10)).toString():'—';const state={WAITING:'Chờ vào',ACTIVE:'Đang mở',TP_HIT:'Chạm TP',SL_HIT:'Chạm SL',EXPIRED:'Hủy chờ'};for(const f of frames){const ps=a.positions.filter(p=>p.frame===f),hs=a.history.filter(p=>p.frame===f),closed=hs.filter(p=>p.funding_complete===true&&Number.isFinite(p.net));if(!a.config.frames.includes(f)&&!ps.length&&!hs.length)continue;const d=document.createElement('details');d.dataset.frame=f;d.open=open.has(f);const h=document.createElement('summary');h.textContent=names[f]+' | Chờ '+ps.filter(p=>p.state==='WAITING').length+' | Mở '+ps.filter(p=>p.state==='ACTIVE').length+' | Đóng '+(closed.length+ps.filter(p=>['TP_HIT','SL_HIT'].includes(p.state)).length)+' | PNL đã quyết toán '+closed.reduce((n,p)=>n+p.net,0).toFixed(2);d.append(h);for(const p of [...ps,...hs.slice(-20).reverse()]){const e=document.createElement('p');const live=positionView(p,markQuotes[p.symbol],Date.now());e.textContent=[p.symbol,p.side===1?'LONG':'SHORT',state[p.state]||p.state,p.leverage+'x','Ký quỹ '+fmt(p.notional/p.leverage)+' USDT','Entry '+fmt(p.fill??p.entry),'TP '+fmt(p.target),'SL '+fmt(p.stop),'PNL '+(Number.isFinite(p.net)?fmt(p.net):Number.isFinite(p.before_funding)?fmt(p.before_funding)+' (tạm tính, chưa funding)':'—'),...(live?['Mark '+fmt(live.price),'PNL gộp '+live.gross.toFixed(2)+' USDT','ROE gộp '+live.roe.toFixed(2)+'%','Ký quỹ lúc khớp '+live.margin.toFixed(2),'Giá lúc '+new Date(live.time).toLocaleTimeString()]:p.state==='ACTIVE'?['Chưa có mark price mới']:[]),...(p.orderMargin>0?['Ký quỹ yêu cầu tối đa '+fmt(p.orderMargin)]:[]),p.fill_ms?new Date(p.fill_ms).toLocaleString():'Chưa khớp'].join(' | ');d.append(e)}el.append(d)}}
+let rc27Account=null;function renderPositions(a){rc27Account=a;const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(10)).toString():'—';for(const [state,id,count] of [['ACTIVE','activecards','activecount'],['WAITING','waitingcards','waitingcount']]){const el=$(id),ps=a.positions.filter(p=>p.state===state);$(count).textContent='('+ps.length+')';el.replaceChildren();if(!ps.length){el.textContent=state==='ACTIVE'?'Không có lệnh đang mở':'Không có lệnh chờ khớp';continue}for(const p of ps){const card=document.createElement('article'),head=document.createElement('div'),name=document.createElement('span'),side=document.createElement('span'),grid=document.createElement('div');head.className='poshead';grid.className='posgrid';name.textContent=p.symbol+' · '+(names[p.frame]||p.frame);side.textContent=(p.side===1?'LONG':'SHORT')+' '+p.leverage+'x';side.style.color=p.side===1?'#86efac':'#fca5a5';head.append(name,side);card.append(head);const live=positionView(p,markQuotes[p.symbol],Date.now());for(const [k,v] of [['PNL gộp USDT',live?live.gross.toFixed(2):'—'],['ROE gộp',live?live.roe.toFixed(2)+'%':'—'],['Vị thế mục tiêu USDT',p.orderMargin>0?(p.orderMargin*p.leverage).toFixed(2):'Tự động'],['Vị thế thực tế USDT',((p.fill??p.entry)*p.qty).toFixed(2)],['Entry',fmt(p.fill??p.entry)],['Mark',live?fmt(live.price):'—'],['TP',fmt(p.target)],['SL',fmt(p.stop)],['Qty',fmt(p.qty)],['Ký quỹ đặt',fmt(p.orderMargin)],['Ký quỹ USDT',fmt(live?live.margin:(p.fill??p.entry)*p.qty/p.leverage)],['PNL ròng ước tính',live?live.net.toFixed(2):'—'],['ROE ròng ước tính',live?live.netRoe.toFixed(2)+'%':'—']]){const item=document.createElement('span');item.textContent=k+': '+v;if((k.startsWith('PNL')||k.startsWith('ROE'))&&live)item.style.color=(k.includes('ròng')?live.net:live.gross)>=0?'#86efac':'#fca5a5';if(k==='PNL gộp USDT'||k==='ROE gộp'){item.style.fontSize='19px';item.style.fontWeight='bold'}grid.append(item)}card.append(grid);const note=document.createElement('small');note.textContent=state==='WAITING'?'Chưa khớp'+(Number.isFinite(p.expires)?' · Hết hạn '+new Date(p.expires).toLocaleTimeString():''):live?'Mark lúc '+new Date(live.time).toLocaleTimeString()+' · Ròng ước tính sau phí/trượt giá, chưa funding':'Chưa có Mark Price mới';card.append(note);el.append(card)}}}
+function render(a){renderPositions(a);renderTop(a);applied=a.config;$('savedframes').textContent='Đang áp dụng: '+a.config.frames.map(f=>names[f]).join(' · ');$('raw').textContent=JSON.stringify(a,null,2);const list=$('trades');list.replaceChildren();for(const p of [...a.positions,...a.history.slice(-20).reverse()]){const e=document.createElement('p');e.textContent=[p.symbol,p.frame,p.side===1?'LONG':'SHORT',p.state,'Qty '+Number(p.qty.toPrecision(10)),'Đòn bẩy '+p.leverage+'x','Entry '+(p.fill??p.entry),'TP '+Number(p.target.toPrecision(10)),'SL '+Number(p.stop.toPrecision(10)),'PNL '+(p.net??(p.state==='ACTIVE'&&quotes[p.symbol+':'+p.frame]?'tạm tính gộp '+(p.side*p.qty*(quotes[p.symbol+':'+p.frame].price-p.fill)).toFixed(2)+' USDT (giá nến đóng, chưa phí/funding)':(Number.isFinite(p.before_funding)?p.before_funding.toFixed(2)+' USDT (chưa funding)':'chưa quyết toán')))].join(' | ');list.append(e)}if(!list.children.length)list.textContent='Chưa có giao dịch';const s=PaperStats.report(a),t=s.total,el=$('stats');el.replaceChildren();const add=(k,v)=>{const p=document.createElement('p');p.textContent=k+': '+v;el.append(p)};const fmt=n=>n===null?'—':Number(n).toFixed(2);add('Số dư Paper đã ghi nhận',fmt(a.equity)+' USDT');const reserved=a.positions.filter(p=>['WAITING','ACTIVE'].includes(p.state)),used=reserved.reduce((n,p)=>n+p.notional,0),margin=reserved.reduce((n,p)=>n+p.notional/p.leverage,0),cost=reserved.reduce((n,p)=>n+p.margin,0);add('Hạn mức vị thế x10',fmt(Math.max(0,a.equity)*10)+' USDT');add('Tổng vị thế mở + chờ',fmt(used)+' USDT');add('Hạn mức vị thế còn lại',fmt(Math.max(0,a.equity*10-used))+' USDT');add('Ký quỹ gốc mở + chờ',fmt(margin)+' USDT');add('Vốn khả dụng sau dự phòng phí',fmt(Math.max(0,a.equity-cost))+' USDT');add('Số dư đã xác minh funding',fmt(s.realizedEquity)+' USDT');const provisionalResult=provisional(a);add('Số dư tạm tính sau đóng lệnh',provisionalResult.pnl===null?'Thiếu dữ liệu':fmt(s.realizedEquity+provisionalResult.pnl)+' USDT');add('PNL đã quyết toán',fmt(t.net)+' USDT');add('PNL đóng chờ funding',provisionalResult.pnl===null?'Thiếu dữ liệu':fmt(provisionalResult.pnl)+' USDT');add('Tổng PNL đóng tạm tính',provisionalResult.pnl===null?'Thiếu dữ liệu':fmt(t.net+provisionalResult.pnl)+' USDT');add('Win rate',fmt(t.winRate)+'%');add('Profit factor',fmt(t.profitFactor));add('Drawdown thực hiện',fmt(t.realizedDrawdownPct)+'%');add('Lệnh đã đóng',t.trades+provisionalResult.count);add('Lệnh đã quyết toán',t.trades);add('Chờ quyết toán',s.pending);add('Đang mở',s.active);const active=a.positions.filter(p=>p.state==='ACTIVE'),live=active.map(p=>positionView(p,markQuotes[p.symbol],Date.now()));add('PNL mở gộp (mark, chưa phí/funding)',active.length&&live.every(Boolean)?live.reduce((n,p)=>n+p.gross,0).toFixed(2)+' USDT':active.length?'Thiếu giá mới':'0.00 USDT');add('Chờ vào',s.waiting);for(const f of new Set([...a.config.frames,...Object.keys(s.byFrame)])){const v=s.byFrame[f];add(names[f],(v?.trades??0)+' lệnh | PNL '+fmt(v?.net??0)+' | Win '+fmt(v?.winRate??null)+'%')}for(const symbol of ['BTCUSDT','ETHUSDT']){const q=Object.entries(quotes).filter(([k])=>k.startsWith(symbol+':')).map(([,v])=>v).sort((a,b)=>b.time-a.time)[0];add(symbol,q?q.price+' (nến đóng '+new Date(q.time).toLocaleTimeString()+')':'—')}const signals=[...signalLog.values()];add('Tín hiệu phiên (tối đa 500)',signals.length);add('LONG / SHORT',signals.filter(x=>x.side===1).length+' / '+signals.filter(x=>x.side===-1).length);add('Đã lập kế hoạch',signals.filter(x=>x.accepted).length);add('Chưa lập kế hoạch',signals.filter(x=>!x.accepted).length);}
+$('export').onclick=async()=>{try{const a=await PaperMulti.snapshot();const url=URL.createObjectURL(new Blob([JSON.stringify({account:a,stats:PaperStats.report(a),sessionSignals:[...signalLog.values()]},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='paper-account.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}catch(e){out.textContent=e.message}};
+let markQuotes={},applied=null,quotes={},started=0,scanError='',queued=null,signalLog=new Map();let running=false,generation=0,timer,controller,busy=false,saving=false,count=0,nextScan=0,lastScan=0;function status(){const e=$('botstatus');e.dataset.running=String(running);e.textContent=(running?(busy?'ĐANG QUÉT':'ĐANG CHỜ QUÉT'):'ĐÃ DỪNG')+' | Lượt hoàn tất: '+count+(lastScan?' | Gần nhất: '+new Date(lastScan).toLocaleTimeString():'')+(running&&!busy&&nextScan?' | Tiếp: '+Math.max(0,Math.ceil((nextScan-Date.now())/1000))+'s':'');if(running&&lastScan&&Date.now()-lastScan>150000)e.textContent+=' | CẢNH BÁO: quét gián đoạn';if(!navigator.onLine)e.textContent+=' | MẤT MẠNG';if(scanError)e.textContent+=' | LỖI: '+scanError;if(running&&started)e.textContent+=' | Chạy '+Math.floor((Date.now()-started)/60000)+' phút';if(applied){const chosen=config();const dirty=JSON.stringify(chosen)!==JSON.stringify(applied);$('savedframes').textContent='Đang áp dụng: '+applied.frames.map(f=>names[f]).join(' · ')+(dirty?' | Có thay đổi chưa lưu':'');} if(queued)$('savedframes').textContent+=' | Đang chờ áp dụng: '+queued.frames.map(f=>names[f]).join(' · ');$('saveconfig').disabled=saving;$('start').disabled=running||busy||saving; $('start').title=!applied?'Mở tài khoản trước':!config().frames.length?'Chọn khung giao dịch thủ công':'Chạy với cấu hình đang chọn'}setInterval(status,1000);status();
+async function applyQueued(){if(!queued||saving)return;saving=true;status();const requested=queued;try{const current=await PaperMulti.snapshot();const a=await PaperMulti.reconfigure(requested);if(queued===requested){queued=null;if(JSON.stringify(config())===JSON.stringify(requested))syncConfig(a,true)}render(a);$('scanlog').replaceChildren();$('confignotice').textContent='Đã áp dụng: '+a.config.frames.map(f=>names[f]).join(' · ')+'; giữ nguyên vốn và lịch sử.'}catch(e){if(queued===requested)queued=null;$('confignotice').textContent='Không lưu: '+e.message}finally{saving=false;status()}}
+async function requestConfig(){try{if(!applied){$('confignotice').textContent='Mở tài khoản Paper trước khi lưu.';return}queued=PaperFilters.config(config());$('confignotice').textContent='Đã nhận cấu hình: '+queued.frames.map(f=>names[f]).join(' · ');status();if(!busy&&!saving){clearTimeout(timer);await applyQueued();if(running&&!busy){nextScan=Date.now();scan(generation)}}}catch(e){$('confignotice').textContent='Không lưu: '+e.message}}
+$('saveconfig').onclick=requestConfig;
+async function get(path,params,signal){const u=new URL('https://fapi.binance.com'+path);u.search=new URLSearchParams(params);const r=await fetch(u,{signal,credentials:'omit',cache:'no-store',redirect:'error'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+function valid(rows,p,t,f){if(!Array.isArray(rows)||rows.length<100)throw Error('Missing candles');let prev=null;for(const r of rows){const [o,h,l,c]=r.slice(1,5).map(Number);if(!Number.isSafeInteger(r[0])||r[6]!==r[0]+p-1||(prev!==null&&r[0]!==prev+p)||![o,h,l,c].every(x=>Number.isFinite(x)&&x>0)||l>Math.min(o,c)||h<Math.max(o,c))throw Error('Invalid candles');prev=r[0]}const closed=rows.filter(r=>r[6]<t);if(closed.length<100||t-closed.at(-1)[6]>p)throw Error('Stale candles');return closed}
+function filters(info,symbol){const x=info.symbols.find(s=>s.symbol===symbol&&s.status==='TRADING'&&s.contractType==='PERPETUAL'&&s.quoteAsset==='USDT');if(!x)throw Error('Symbol unavailable');const f=n=>x.filters.find(y=>y.filterType===n),a=f('LOT_SIZE'),b=f('MARKET_LOT_SIZE');return {tick:Number(f('PRICE_FILTER').tickSize),step:Number(a.stepSize),min_qty:Number(a.minQty),max_qty:Number(a.maxQty),min_notional:Number(f('MIN_NOTIONAL').notional)}}
+async function scan(g){if(!running||g!==generation||busy)return;busy=true;status();controller=new AbortController();const signal=controller.signal,timeout=setTimeout(()=>controller.abort(),45000);const guard=()=>{if(!running||g!==generation||signal.aborted)throw Error('Stopped')};try{await applyQueued();guard();const a=await PaperMulti.snapshot(),{serverTime:t}=await get('/fapi/v1/time',{},signal);if(!Number.isSafeInteger(t)||t<=0)throw Error('Clock');const info=await get('/fapi/v1/exchangeInfo',{},signal),data={};for(const symbol of ['BTCUSDT','ETHUSDT']){const needed=new Set([...a.config.frames,...a.positions.filter(p=>p.symbol===symbol&&['WAITING','ACTIVE'].includes(p.state)).map(p=>p.frame)]);for(const f of a.config.frames)if(a.config.settings[f].filters.includes('higher'))needed.add(PaperFilters.higher[f]);for(const f of needed)data[symbol+':'+f]=valid(await get('/fapi/v1/klines',{symbol,interval:f,limit:151},signal),PaperFilters.periods[f],t,f)}
+guard();const replay=await PaperMulti.recovery(data,t);for(const p of replay){for(const row of p.rows){guard();const x=await PaperMulti.advance(p.id,row,t);if(!x||!['WAITING','ACTIVE'].includes(x.state))break}}
+const pending=(await PaperMulti.snapshot()).positions.filter(p=>['TP_HIT','SL_HIT'].includes(p.state));const warnings=[];for(const p of pending){guard();try{const evidence=await PaperFunding.coverage(p,get,signal);guard();await PaperMulti.settle(p.id,evidence,t)}catch(e){warnings.push(p.id+': '+e.message)}}
+const log=[];quotes={};for(const symbol of ['BTCUSDT','ETHUSDT'])for(const f of a.config.frames){guard();const rows=data[symbol+':'+f],upper=data[symbol+':'+PaperFilters.higher[f]]||[],d=PaperFilters.decide(rows,upper,a.config.settings[f],{});const diagnostic={};if(queued)diagnostic.reason='Chờ áp dụng cấu hình';const p=queued?null:await PaperMulti.reserve(symbol,f,rows,upper,{},filters(info,symbol),t,diagnostic);if(d.side){const key=symbol+':'+f+':'+rows.at(-1)[0]+':'+d.side;if(!signalLog.has(key)||p)signalLog.set(key,{symbol,frame:f,side:d.side,time:rows.at(-1)[6],accepted:!!p,diagnostic,plan:p});if(signalLog.size>500)signalLog.delete(signalLog.keys().next().value)}quotes[symbol+':'+f]={price:Number(rows.at(-1)[4]),time:rows.at(-1)[6]};log.push({symbol,f,d,p,diagnostic,settings:a.config.settings[f],quote:quotes[symbol+':'+f]})}guard();$('scanlog').replaceChildren(...log.map(({symbol,f,d,p,diagnostic,settings,quote})=>{const e=document.createElement('details'),h=document.createElement('summary');const n=settings.filters.length,need=settings.match==='all'?n:settings.match==='any'?1:settings.minimum;h.textContent=symbol+' '+names[f]+' | '+(d.side===1?'LONG':d.side===-1?'SHORT':d.state)+' | L '+d.long.count+'/'+n+' S '+d.short.count+'/'+n;h.style.color=d.side===1?'#86efac':d.side===-1?'#fca5a5':'#cbd5e1';e.append(h);if(d.side&&!p){const reason=document.createElement('div');reason.textContent='Chưa vào: '+(diagnostic.reason||'Không xác định');reason.style.color='#fbbf24';e.append(reason)}const note=document.createElement('p');note.textContent='Giá nến đóng: '+quote.price+' | '+new Date(quote.time).toLocaleString()+' | Cần '+need+'/'+n+' | '+(p?'Đã lập kế hoạch':d.side?'Chưa lập kế hoạch: '+(diagnostic.reason||'Không xác định'):d.state==='CONFLICT'?'Hai chiều xung đột':'Chưa đủ điều kiện');e.append(note);if(d.side){const v=p||diagnostic;const line=document.createElement('p');line.textContent=Object.entries({Entry:v.entry,SL:v.stop,TP:v.target,'SL %':diagnostic.stopPct,Qty:v.qty,'Ký quỹ USDT':v.margin,'Rủi ro USDT':v.loss,'Ngân sách USDT':diagnostic.budget}).filter(([,n])=>Number.isFinite(n)).map(([k,n])=>k+': '+Number(n.toPrecision(8))).join(' | ');e.append(line)}for(const k of settings.filters){const line=document.createElement('p');line.textContent=labels[PaperFilters.names.indexOf(k)]+' | LONG '+(d.long.checks[k]?'✓':'✗')+' | SHORT '+(d.short.checks[k]?'✓':'✗');e.append(line)}return e}));
+guard();markQuotes={};for(const symbol of ['BTCUSDT','ETHUSDT']){try{const m=await get('/fapi/v1/premiumIndex',{symbol},signal);if(m.symbol===symbol&&Number(m.markPrice)>0&&Number.isFinite(Number(m.markPrice))&&Number.isSafeInteger(m.time))markQuotes[symbol]={price:Number(m.markPrice),time:m.time}}catch(e){warnings.push('Mark price '+symbol+': '+e.message)}}guard();render(await PaperMulti.snapshot());count++;lastScan=Date.now();scanError='';out.textContent=warnings.length?warnings.join('\n'):'Quét hoàn tất; không gửi lệnh lên sàn.'}catch(e){if(g===generation){scanError=e.message;quotes={};markQuotes={};out.textContent='BLOCKED: '+e.message;try{render(await PaperMulti.snapshot())}catch(_){}}}finally{clearTimeout(timeout);await applyQueued();busy=false;if(running&&g===generation){nextScan=Date.now()+60000;timer=setTimeout(()=>scan(g),60000)}status()}}
+$('probe').onclick=async()=>{const lines=[];const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),15000);try{lines.push('Secure context: '+isSecureContext);lines.push('IndexedDB: '+(typeof indexedDB!=='undefined'));lines.push('structuredClone: '+(typeof structuredClone==='function'));await new Promise((ok,no)=>{const q=indexedDB.open('paper-device-probe',1);q.onupgradeneeded=()=>q.result.createObjectStore('probe');q.onerror=()=>no(q.error);q.onsuccess=()=>{const db=q.result,t=db.transaction('probe','readwrite');t.objectStore('probe').put(1,'check');t.oncomplete=()=>{db.close();ok()};t.onabort=()=>{db.close();no(t.error)}}});lines.push('Storage write: OK');const {serverTime}=await get('/fapi/v1/time',{},ctrl.signal);if(!Number.isSafeInteger(serverTime)||serverTime<=0)throw Error('Invalid server clock');lines.push('Binance public API: OK '+new Date(serverTime).toISOString());lines.push('Probe only; no orders')}catch(e){lines.push('BLOCKED: '+e.message)}finally{clearTimeout(timeout);out.textContent=lines.join('\n')}};
+$('init').onclick=async()=>{const b=$('init');b.disabled=true;out.textContent='Đang tạo tài khoản Paper...';try{let a;try{a=await PaperMulti.init(config());out.textContent='Tạo tài khoản thành công.'}catch(e){if(e.message!=='Account already exists')throw e;a=await PaperMulti.snapshot();out.textContent='Tài khoản đã tồn tại. Đã mở lại, không đặt lại vốn.'}syncConfig(a,false);render(a);out.textContent+=' Số dư: '+a.equity.toFixed(2)+' USDT. Khung: '+a.config.frames.join(', ');b.textContent='Mở tài khoản Paper'}catch(e){out.textContent='LỖI TẠO TÀI KHOẢN: '+e.message}finally{b.disabled=false}};
+$('view').onclick=async()=>{try{const a=await PaperMulti.snapshot();render(a);out.textContent='Tài khoản đã lưu: '+a.config.frames.join(', ')}catch(e){out.textContent=e.message}};
+$('start').onclick=async()=>{if(running||busy||saving)return;const notice=m=>{scanError=m;out.textContent=m;status()};if(!applied){notice('Mở hoặc tạo tài khoản Paper trước.');return}if(!config().frames.length){notice('Tích ít nhất một khung giao dịch thủ công.');return}const g=generation;saving=true;status();try{const requested=PaperFilters.config(config());const a=await PaperMulti.reconfigure(requested);render(a);if(g!==generation)return;if(JSON.stringify(PaperFilters.config(config()))!==JSON.stringify(requested)){notice('Cấu hình vừa thay đổi; nhấn Chạy Paper lại.');return}queued=null;$('confignotice').textContent='Đã lưu cấu hình trước khi chạy; giữ nguyên vốn và lịch sử.';running=true;started=Date.now();scanError='';}catch(e){notice('Không thể chạy: '+e.message)}finally{saving=false;status()}if(running&&g===generation)scan(++generation)};;
+$('stop').onclick=()=>{running=false;generation++;clearTimeout(timer);controller?.abort();status();out.textContent='Đã dừng quét; giao dịch mô phỏng đã lưu vẫn còn.'};
+async function restoreOnly(a){
+ if(running||busy)return;
+ busy=true;status();const ctrl=new AbortController(),signal=ctrl.signal,timeout=setTimeout(()=>ctrl.abort(),45000);
+ controller=ctrl;const g=generation;
+ const guard=()=>{if(signal.aborted||g!==generation)throw Error('Đã dừng đối chiếu')};
+ try{
+ out.textContent='Đang đối chiếu lệnh cũ; không mở lệnh mới.';
+ const {serverTime:t}=await get('/fapi/v1/time',{},signal);
+ if(!Number.isSafeInteger(t)||t<=0)throw Error('Clock');
+ const data={};
+ for(const p of a.positions.filter(p=>['WAITING','ACTIVE'].includes(p.state))){
+ guard();const key=p.symbol+':'+p.frame;if(data[key])continue;
+ data[key]=valid(await get('/fapi/v1/klines',{symbol:p.symbol,interval:p.frame,limit:1500},signal),PaperFilters.periods[p.frame],t,p.frame);
+ }
+ guard();const replay=await PaperMulti.recovery(data,t);
+ for(const p of replay)for(const row of p.rows){guard();const x=await PaperMulti.advance(p.id,row,t);if(!x||!['WAITING','ACTIVE'].includes(x.state))break}
+ const warnings=[];
+ for(const p of (await PaperMulti.snapshot()).positions.filter(p=>['TP_HIT','SL_HIT'].includes(p.state))){
+ guard();try{const evidence=await PaperFunding.coverage(p,get,signal);guard();await PaperMulti.settle(p.id,evidence,t)}catch(e){warnings.push(p.id+': '+e.message)}
+ }
+ guard();render(await PaperMulti.snapshot());out.textContent='Đã đối chiếu lệnh cũ; không mở lệnh mới.'+(warnings.length?' '+warnings.join('; '):'');
+ }catch(e){out.textContent='Chưa xác minh trạng thái lệnh cũ: '+e.message;try{render(await PaperMulti.snapshot())}catch(_){}}
+ finally{clearTimeout(timeout);busy=false;status()}
+}
+PaperMulti.snapshot().then(async a=>{syncConfig(a);render(a);$('init').textContent='Mở tài khoản Paper';if(a.positions.length)await restoreOnly(a)}).catch(()=>{});
+
+// Independent mark price refresh for PNL; never drives execution.
+let rc27MarkBusy=false;async function rc27Marks(){if(rc27MarkBusy||document.hidden||!rc27Account?.positions.some(p=>p.state==='ACTIVE'))return;rc27MarkBusy=true;const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),7000);try{for(const symbol of ['BTCUSDT','ETHUSDT']){try{const x=await get('/fapi/v1/premiumIndex',{symbol},ctrl.signal),price=Number(x.markPrice),time=Number(x.time);if(x.symbol===symbol&&Number.isFinite(price)&&price>0&&Number.isSafeInteger(time)&&time>=(markQuotes[symbol]?.time??0))markQuotes[symbol]={price,time}}catch(_){}}if(rc27Account)renderPositions(rc27Account)}finally{clearTimeout(timeout);rc27MarkBusy=false}}setInterval(rc27Marks,3000);
+// Independent public contract last-price feed; display only.
+(function(){
+const symbols=['BTCUSDT','ETHUSDT'],last={};let socket=null,retry=null,delay=1000,closed=false;
+function paint(){for(const symbol of symbols){const p=last[symbol],el=document.getElementById('live'+symbol),note=document.getElementById('time'+symbol);const fresh=p&&Date.now()-p.received<10000;el.classList.toggle('stale',!fresh);note.textContent=fresh?(p.source==='REST'?'REST · ':'LIVE · ')+new Date(p.event).toLocaleTimeString():p?'Giá cũ · mất/gián đoạn kết nối':'Đang kết nối · chưa có giá';}}
+function connect(){if(closed||socket&&socket.readyState<=1)return;clearTimeout(retry);try{const ws=new WebSocket('wss://fstream.binance.com/stream?streams=btcusdt@aggTrade/ethusdt@aggTrade');socket=ws;ws.onmessage=e=>{if(socket!==ws)return;try{const d=JSON.parse(e.data).data,s=d.s,p=Number(d.p),t=Number(d.E);if(!symbols.includes(s)||!Number.isFinite(p)||p<=0||!Number.isSafeInteger(t)||t<(last[s]?.event??0))return;const old=last[s]?.price,el=document.getElementById('live'+s);if(old!==undefined&&p!==old)el.style.color=p>old?'#86efac':'#fca5a5';last[s]={price:p,event:t,received:Date.now(),source:'WS'};el.textContent=p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});delay=1000;paint()}catch(_){}};ws.onerror=()=>ws.close();ws.onclose=()=>{if(socket!==ws)return;socket=null;paint();if(!closed){retry=setTimeout(connect,delay);delay=Math.min(30000,delay*2)}}}catch(_){retry=setTimeout(connect,delay);delay=Math.min(30000,delay*2)}}
+let restBusy=false;async function fallback(){if(restBusy||closed||document.hidden)return;restBusy=true;const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),7000);try{for(const s of symbols){if(last[s]?.source==='WS'&&Date.now()-last[s].received<5000)continue;try{const x=await get('/fapi/v1/ticker/price',{symbol:s},ctrl.signal),p=Number(x.price),t=Number(x.time);if(x.symbol!==s||!Number.isFinite(p)||p<=0||!Number.isSafeInteger(t)||t<(last[s]?.event??0))continue;const el=document.getElementById('live'+s),old=last[s]?.price;if(old!==undefined&&old!==p)el.style.color=p>old?'#86efac':'#fca5a5';last[s]={price:p,event:t,received:Date.now(),source:'REST'};el.textContent=p.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}catch(_){}}}finally{clearTimeout(timeout);restBusy=false;paint()}}setInterval(fallback,3000);fallback();
+setInterval(()=>{paint();if(socket?.readyState===1&&symbols.every(s=>last[s]&&Date.now()-last[s].received>20000))socket.close()},1000);
+window.addEventListener('pagehide',()=>{closed=true;clearTimeout(retry);socket?.close()});window.addEventListener('pageshow',()=>{closed=false;connect()});document.addEventListener('visibilitychange',()=>{if(!document.hidden){paint();connect()}});connect();
+})();
+</script><script>
+(()=>{const $=id=>document.getElementById(id),panel=$('chartpanel'),canvas=$('chartcanvas'),ctx=canvas.getContext('2d');let symbol='BTCUSDT',rows=[],positions=[],seq=0,busy=false;
+function draw(){if(panel.hidden||!rows.length)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(w<100||h<100)return;const dpr=Math.min(devicePixelRatio||1,2);canvas.width=w*dpr;canvas.height=h*dpr;ctx.scale(dpr,dpr);const all=rows.map(r=>+r[4]),ema=n=>{let v=all[0];return all.map(x=>v+=(x-v)*2/(n+1))},e7=ema(7),e20=ema(20),bb=all.map((_,i)=>{const a=all.slice(Math.max(0,i-19),i+1),m=a.reduce((x,y)=>x+y,0)/a.length,d=2*Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length);return [m-d,m+d]});const n=Math.min(70,rows.length),offset=rows.length-n,r=rows.slice(offset),levels=positions.filter(p=>p.symbol===symbol&&p.frame===$('chartframe').value&&['ACTIVE','WAITING'].includes(p.state)).flatMap(p=>[[p.fill??p.entry,'Entry','#fbbf24'],[p.target,'TP','#86efac'],[p.stop,'SL','#fca5a5']]).filter(x=>Number.isFinite(x[0]));const values=r.flatMap(x=>[+x[2],+x[3]]).concat(bb.slice(offset).flat(),e7.slice(offset),e20.slice(offset),levels.map(x=>x[0]));let lo=Math.min(...values),hi=Math.max(...values);const pad=Math.max((hi-lo)*.05,hi*.0001);lo-=pad;hi+=pad;const right=w-70,top=12,bottom=h-65,dx=right/n,y=p=>top+(hi-p)/(hi-lo)*(bottom-top);ctx.fillStyle='#10151e';ctx.fillRect(0,0,w,h);ctx.font='10px system-ui';for(let i=0;i<=4;i++){const p=lo+(hi-lo)*i/4,yy=y(p);ctx.strokeStyle='#283545';ctx.beginPath();ctx.moveTo(0,yy);ctx.lineTo(right,yy);ctx.stroke();ctx.fillStyle='#b9c4d0';ctx.fillText(p.toFixed(2),right+3,yy+3)}const maxV=Math.max(1,...r.map(x=>+x[5]));r.forEach((a,i)=>{const x=(i+.5)*dx,o=+a[1],c=+a[4];ctx.strokeStyle=ctx.fillStyle=c>=o?'#26a69a':'#ef5350';ctx.beginPath();ctx.moveTo(x,y(+a[2]));ctx.lineTo(x,y(+a[3]));ctx.stroke();ctx.fillRect(x-dx*.32,Math.min(y(o),y(c)),Math.max(1,dx*.64),Math.max(1,Math.abs(y(o)-y(c))));const vh=+a[5]/maxV*42;ctx.fillRect(x-dx*.32,h-17-vh,Math.max(1,dx*.64),vh);if(i%20===0){ctx.fillStyle='#aab7c7';ctx.fillText(new Date(a[0]).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),x,h-3)}});function line(a,color){ctx.strokeStyle=color;ctx.beginPath();a.slice(offset).forEach((p,i)=>{const x=(i+.5)*dx;i?ctx.lineTo(x,y(p)):ctx.moveTo(x,y(p))});ctx.stroke()}line(e7,'#fbbf24');line(e20,'#60a5fa');line(bb.map(x=>x[0]),'#8793a2');line(bb.map(x=>x[1]),'#8793a2');for(const [p,label,color] of levels){ctx.strokeStyle=ctx.fillStyle=color;ctx.setLineDash([4,3]);ctx.beginPath();ctx.moveTo(0,y(p));ctx.lineTo(right,y(p));ctx.stroke();ctx.setLineDash([]);ctx.fillText(label+' '+p.toFixed(2),right+2,y(p)-5)}}
+async function load(){if(panel.hidden||busy||document.hidden)return;busy=true;const token=seq,ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),10000);try{const u=new URL('https://fapi.binance.com/fapi/v1/klines');u.search=new URLSearchParams({symbol,interval:$('chartframe').value,limit:150});const res=await fetch(u,{signal:ctrl.signal,cache:'no-store',credentials:'omit'});if(!res.ok)throw Error('HTTP '+res.status);const data=await res.json();if(!Array.isArray(data)||data.length<20||data.some(r=>!Array.isArray(r)||!r.slice(0,6).every(x=>Number.isFinite(Number(x)))||+r[3]<=0||+r[2]<Math.max(+r[1],+r[4])||+r[3]>Math.min(+r[1],+r[4])))throw Error('Nến không hợp lệ');if(token!==seq)return;rows=data;try{positions=(await PaperMulti.snapshot()).positions}catch(_){positions=[]}if(token!==seq)return;$('chartstatus').textContent='Cập nhật '+new Date().toLocaleTimeString();draw()}catch(e){if(token===seq)$('chartstatus').textContent='Lỗi: '+e.message+' · dữ liệu có thể cũ'}finally{clearTimeout(timeout);busy=false;if(token!==seq&&!panel.hidden)load()}}
+function open(s){symbol=s;seq++;rows=[];positions=[];panel.hidden=false;$('chartname').textContent=s;$('chartstatus').textContent='Đang tải nến';ctx.clearRect(0,0,canvas.width,canvas.height);load()}
+for(const s of ['BTCUSDT','ETHUSDT']){const el=$('live'+s).parentElement;el.tabIndex=0;el.setAttribute('role','button');el.setAttribute('aria-label','Mở biểu đồ '+s);el.onclick=()=>open(s);el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(s)}}} $('chartclose').onclick=()=>{panel.hidden=true;seq++};$('chartframe').onchange=()=>open(symbol);window.addEventListener('resize',draw);setInterval(load,5000);
+})();
+</script></html>
